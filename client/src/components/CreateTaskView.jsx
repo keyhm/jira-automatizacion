@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import EpicPicker from './EpicPicker';
 import RichTextEditor from './RichTextEditor';
 import RichTextView from './RichTextView';
 import { tiptapToAdf, isEmptyDoc } from '../lib/adf';
-import { ESTIMATE_FORMAT } from '../lib/workflow';
+import { ESTIMATE_FORMAT, jiraIssueUrl } from '../lib/workflow';
 
 const ISSUE_TYPES = [
   { value: 'Task', label: 'Tarea', emoji: '📋' },
@@ -45,13 +45,20 @@ export default function CreateTaskView({
   epicsLoading,
   users,
   usersLoading,
+  onResult,
 }) {
+  const topRef = useRef(null);
   const [step, setStep] = useState(STEPS.FORM);
   const [form, setForm] = useState(emptyForm);
   const [editorKey, setEditorKey] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
+
+  // Cada paso (formulario, confirmación, resultado) empieza desde arriba.
+  useEffect(() => {
+    topRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [step]);
 
   function updateField(field, value) {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -109,6 +116,7 @@ export default function CreateTaskView({
       if (!res.ok) throw new Error(results.error || 'Error desconocido');
       setResult(results);
       setStep(STEPS.DONE);
+      onResult?.(results);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -122,6 +130,7 @@ export default function CreateTaskView({
     setResult(null);
     setError(null);
     setStep(STEPS.FORM);
+    onResult?.(null);
   }
 
   const issueMeta = ISSUE_TYPES.find((t) => t.value === form.issueType);
@@ -133,7 +142,7 @@ export default function CreateTaskView({
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-center justify-center gap-2">
+      <div ref={topRef} className="mb-6 flex flex-wrap items-center justify-center gap-2">
         {health?.ok && (
           <span className="inline-flex items-center gap-2 rounded-full bg-indigo-50 px-4 py-1.5 text-sm font-medium text-indigo-700">
             <span className="h-2 w-2 rounded-full bg-indigo-500" />
@@ -147,7 +156,7 @@ export default function CreateTaskView({
         )}
       </div>
 
-      <main className="rounded-3xl border border-slate-200 bg-white/80 p-6 shadow-xl shadow-slate-200/60 backdrop-blur sm:p-8">
+      <div>
         {step === STEPS.FORM && (
           <form onSubmit={goToConfirm} className="space-y-6">
             <div>
@@ -514,7 +523,7 @@ export default function CreateTaskView({
                             </span>
                           )}
                           <a
-                            href={`https://${import.meta.env.VITE_JIRA_DOMAIN || ''}/browse/${r.issue.key}`}
+                            href={jiraIssueUrl(r.issue.key)}
                             target="_blank"
                             rel="noreferrer"
                             className="font-medium text-indigo-600 hover:text-indigo-700"
@@ -545,7 +554,7 @@ export default function CreateTaskView({
             })()}
           </div>
         )}
-      </main>
+      </div>
     </div>
   );
 }

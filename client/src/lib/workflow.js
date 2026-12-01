@@ -38,6 +38,14 @@ export function statusKey(name, category) {
   return 'todo';
 }
 
+/**
+ * ¿Corre el cronómetro? Solo por nombre: otros estados (como "En Pausa") caen en
+ * la clave 'doing' por su categoría, pero no cuentan como tiempo de trabajo.
+ */
+export function isInProgress(name) {
+  return ['en progreso', 'en proceso', 'en curso', 'in progress'].includes(norm(name));
+}
+
 export function statusMeta(issueOrName, category) {
   const key =
     typeof issueOrName === 'object'

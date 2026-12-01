@@ -1,6 +1,11 @@
 import StatusPicker from './StatusPicker';
 import EstimateEditor from './EstimateEditor';
-import { ALERT_META, jiraIssueUrl, statusKey } from '../lib/workflow';
+import DescriptionButton from './DescriptionButton';
+import Stopwatch from './Stopwatch';
+import IssueDrawer from './IssueDrawer';
+import useDetailPanel from '../hooks/useDetailPanel';
+import { isRowClick } from '../lib/rowClick';
+import { ALERT_META, isInProgress, jiraIssueUrl, statusKey } from '../lib/workflow';
 
 const LEVEL_STYLES = {
   high: 'bg-red-50 text-red-700',
@@ -55,6 +60,7 @@ function todayIso() {
  */
 export default function IssueTable({ issues, alertsByKey = {}, onPatch, showAssignee = true, emptyText }) {
   const today = todayIso();
+  const [detailKey, setDetailKey] = useDetailPanel();
 
   return (
     <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white/80 shadow-sm">
@@ -75,7 +81,13 @@ export default function IssueTable({ issues, alertsByKey = {}, onPatch, showAssi
             const isDone = statusKey(issue.status, issue.statusCategory) === 'done';
             const overdue = issue.dueDate && issue.dueDate < today && !isDone;
             return (
-              <tr key={issue.key} className="align-top">
+              <tr
+                key={issue.key}
+                onClick={(e) => isRowClick(e) && setDetailKey(issue.key)}
+                className={`cursor-pointer align-top ${
+                  detailKey === issue.key ? 'bg-indigo-100/70' : 'hover:bg-indigo-50/50'
+                }`}
+              >
                 <td className="max-w-sm px-4 py-3">
                   <a
                     href={jiraIssueUrl(issue.key)}
@@ -86,6 +98,7 @@ export default function IssueTable({ issues, alertsByKey = {}, onPatch, showAssi
                     {issue.key} ↗
                   </a>
                   <p className="text-slate-700">{issue.summary}</p>
+                  <DescriptionButton issueKey={issue.key} summary={issue.summary} />
                   <AlertChips codes={alertsByKey[issue.key]} />
                   <LinksList links={issue.links} />
                 </td>
@@ -95,11 +108,17 @@ export default function IssueTable({ issues, alertsByKey = {}, onPatch, showAssi
                 )}
                 <td className="px-4 py-3">
                   <StatusPicker
+                    key={issue.status}
                     issueKey={issue.key}
                     status={issue.status}
                     statusCategory={issue.statusCategory}
                     onChanged={(status, statusCategory) => onPatch(issue.key, { status, statusCategory })}
                   />
+                  {isInProgress(issue.status) && (
+                    <div>
+                      <Stopwatch key={issue.status} issueKey={issue.key} />
+                    </div>
+                  )}
                 </td>
                 <td className={`px-4 py-3 text-xs ${overdue ? 'font-medium text-red-600' : 'text-slate-500'}`}>
                   {issue.dueDate || '—'}
@@ -127,6 +146,17 @@ export default function IssueTable({ issues, alertsByKey = {}, onPatch, showAssi
           )}
         </tbody>
       </table>
+      {detailKey && (
+        <IssueDrawer
+          key={detailKey}
+          issueKey={detailKey}
+          summary={issues.find((i) => i.key === detailKey)?.summary}
+          refreshToken={JSON.stringify(issues.find((i) => i.key === detailKey))}
+          onClose={() => setDetailKey(null)}
+          onCommentCountChanged={(commentCount) => onPatch(detailKey, { commentCount })}
+          onIssueChanged={(patch) => onPatch(detailKey, patch)}
+        />
+      )}
     </div>
   );
 }

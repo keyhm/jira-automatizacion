@@ -72,7 +72,7 @@ export default function EstimateEditor({
 
   if (editing) {
     return (
-      <div className="w-48 space-y-2 text-xs">
+      <div data-no-row-click className="w-48 space-y-2 text-xs">
         {confirming ? (
           <>
             <p className="text-slate-600">

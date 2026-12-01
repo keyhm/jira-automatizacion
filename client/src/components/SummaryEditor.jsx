@@ -56,7 +56,7 @@ export default function SummaryEditor({ issueKey, summary, onChanged }) {
         ref={triggerRef}
         type="button"
         onClick={openEditor}
-        className="-mx-1 block w-full rounded-lg px-1 py-0.5 text-left text-slate-500 transition hover:bg-slate-100"
+        className="-mx-1 block w-full rounded-lg px-1 py-0.5 text-left leading-snug text-slate-800 transition hover:bg-slate-100"
         title="Clic para cambiar el nombre"
       >
         {summary}

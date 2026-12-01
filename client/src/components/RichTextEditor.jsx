@@ -37,7 +37,7 @@ function ColorMenu({ editor }) {
   return (
     <div className="relative">
       <ToolbarButton onClick={() => setOpen((o) => !o)} title="Color del texto" active={open}>
-        <span className="font-semibold underline decoration-2" style={{ textDecorationColor: editor.getAttributes('textStyle').color || '#172b4d' }}>
+        <span className="font-semibold underline decoration-2" style={{ textDecorationColor: editor.getAttributes('textStyle').color || 'currentColor' }}>
           A
         </span>
       </ToolbarButton>

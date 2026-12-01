@@ -9,25 +9,33 @@ import SummaryEditor from './SummaryEditor';
 import CommentsPanel from './CommentsPanel';
 import BulkActionBar from './BulkActionBar';
 import EstimateEditor from './EstimateEditor';
+import CreateTaskView from './CreateTaskView';
+import Modal from './Modal';
+import DescriptionButton from './DescriptionButton';
+import Stopwatch from './Stopwatch';
+import IssueDrawer from './IssueDrawer';
+import useDetailPanel from '../hooks/useDetailPanel';
+import { isRowClick } from '../lib/rowClick';
 import { AlertChips, LinksList } from './IssueTable';
-import { computeAlerts, statusKey } from '../lib/workflow';
+import { computeAlerts, isInProgress, statusKey, statusMeta } from '../lib/workflow';
 import useLocalStorageState from '../hooks/useLocalStorageState';
 
-const WIDTH_OPTIONS = [
-  { value: 'normal', label: 'Normal' },
-  { value: 'ancho', label: 'Ancho' },
-  { value: 'completo', label: 'Completo' },
-];
-
 export default function IssuesView({
+  health,
   epics,
+  epicsLoading,
   users,
+  usersLoading,
   sprints,
   sprint,
   selectedSprintId,
-  boardWidth,
-  setBoardWidth,
 }) {
+  const [detailKey, setDetailKey] = useDetailPanel();
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createDone, setCreateDone] = useState(false);
+  const [formKey, setFormKey] = useState(0);
+  const [reloadKey, setReloadKey] = useState(0);
+
   const [issues, setIssues] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -37,6 +45,7 @@ export default function IssuesView({
   const [assigneeAccountId, setAssigneeAccountId] = useLocalStorageState('jira-qa:board:assigneeAccountId', '');
   const [status, setStatus] = useLocalStorageState('jira-qa:board:status', '');
   const [search, setSearch] = useState('');
+  const [sort, setSort] = useState({ field: null, dir: 'asc' });
 
   const [selected, setSelected] = useState(new Set());
   const [movedNotice, setMovedNotice] = useState(null);
@@ -56,23 +65,73 @@ export default function IssuesView({
       })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
-  }, [source, selectedSprintId]);
+  }, [source, selectedSprintId, reloadKey]);
+
+  function handleCreateResult(results) {
+    setCreateDone(Boolean(results));
+    if (results?.some((r) => r.ok)) setReloadKey((k) => k + 1);
+  }
+
+  function closeCreate() {
+    setCreateOpen(false);
+    // Un borrador sin enviar se conserva; si ya se envió, la próxima vez abre en blanco.
+    if (createDone) {
+      setFormKey((k) => k + 1);
+      setCreateDone(false);
+    }
+  }
 
   const statuses = useMemo(() => [...new Set(issues.map((i) => i.status))], [issues]);
 
   const alertsByKey = useMemo(() => computeAlerts(issues), [issues]);
+
+  // El estado se guarda en el navegador y puede dejar de existir (cambio de
+  // sprint o de flujo en Jira). En ese caso se ignora, para que el filtro
+  // aplicado sea siempre el mismo que muestra el selector.
+  const activeStatus = statuses.includes(status) ? status : '';
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return issues.filter((issue) => {
       if (epicKey && issue.epic?.key !== epicKey) return false;
       if (assigneeAccountId && issue.assignee?.accountId !== assigneeAccountId) return false;
-      if (status && issue.status !== status) return false;
+      if (activeStatus && issue.status !== activeStatus) return false;
       if (q && !issue.key.toLowerCase().includes(q) && !issue.summary.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [issues, epicKey, assigneeAccountId, status, search]);
+  }, [issues, epicKey, assigneeAccountId, activeStatus, search]);
 
+   const sorted = useMemo(() => {
+    if (!sort.field) return filtered;
+    const getters = {
+      key: (i) => i.key,
+      epic: (i) => i.epic?.summary || i.epic?.name || i.epic?.key || '',
+      assignee: (i) => i.assignee?.displayName || i.assignee?.name || '',
+      time: (i) => i.secondsLogged || 0,
+      estimate: (i) => i.originalSeconds || 0,
+      status: (i) => i.status || '',
+      dueDate: (i) => i.dueDate || '',
+      comments: (i) => i.commentCount || 0,
+    };
+    
+    const get = getters[sort.field];
+    const dir = sort.dir === 'asc' ? 1 : -1;
+    return [...filtered].sort((a, b) => {
+      const va = get(a);
+      const vb = get(b);
+      // Los valores vacios (sin asignado, sin fecha) siempre al final
+      if (va === '' && vb !== '') return 1;
+      if (vb === '' && va !== '') return -1;
+      if (typeof va === 'number') return (va - vb) * dir;
+      return String(va).localeCompare(String(vb), 'es', { numeric: true }) * dir;
+    });
+  }, [filtered, sort]);
+
+  function toggleSort(field) {
+    setSort((prev) =>
+      prev.field !== field ? { field, dir: 'asc' } : { field, dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+    );
+  }
   function updateIssueStatus(key, newStatus, newStatusCategory) {
     setIssues((prev) =>
       prev.map((i) => (i.key === key ? { ...i, status: newStatus, statusCategory: newStatusCategory } : i))
@@ -139,41 +198,55 @@ export default function IssuesView({
 
   const sourceLabel = source === 'backlog' ? 'el backlog' : `el sprint ${sprint?.name || ''}`.trim();
 
+  const createModal = (
+    <Modal open={createOpen} title="Crear tarea" onClose={closeCreate}>
+      <CreateTaskView
+        key={formKey}
+        health={health}
+        sprint={sprint}
+        epics={epics}
+        epicsLoading={epicsLoading}
+        users={users}
+        usersLoading={usersLoading}
+        onResult={handleCreateResult}
+      />
+    </Modal>
+  );
+
+  const toolbar = (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <SourceToggle source={source} onChange={setSource} />
+      <button
+        type="button"
+        onClick={() => setCreateOpen(true)}
+        className="rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 px-5 py-2.5 text-sm font-medium text-white shadow-lg shadow-indigo-200 transition hover:opacity-90"
+      >
+        ✨ Crear tarea
+      </button>
+    </div>
+  );
+
+  // El modal va en la misma posición en ambos casos para que React no lo reinicie.
   if (error) {
     return (
-      <div className="space-y-4">
-        <SourceToggle source={source} onChange={setSource} />
-        <p className="rounded-2xl bg-red-50 px-4 py-3 text-center text-sm text-red-600">{error}</p>
-      </div>
+      <>
+        <div className="space-y-4">
+          {toolbar}
+          <p className="rounded-2xl bg-red-50 px-4 py-3 text-center text-sm text-red-600">{error}</p>
+        </div>
+        {createModal}
+      </>
     );
   }
 
   return (
+    <>
     <div className="space-y-4">
       {movedNotice && (
         <p className="rounded-xl bg-emerald-50 px-4 py-2 text-sm text-emerald-700">{movedNotice}</p>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <SourceToggle source={source} onChange={setSource} />
-
-        <div className="inline-flex items-center gap-2">
-          <span className="text-xs text-slate-400">Ancho</span>
-          <div className="inline-flex rounded-full bg-white/70 p-1 shadow-sm ring-1 ring-slate-200">
-            {WIDTH_OPTIONS.map((w) => (
-              <button
-                key={w.value}
-                onClick={() => setBoardWidth(w.value)}
-                className={`rounded-full px-3 py-1 text-xs font-medium transition ${
-                  boardWidth === w.value ? 'bg-slate-800 text-white' : 'text-slate-500 hover:text-slate-700'
-                }`}
-              >
-                {w.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
+      {toolbar}
 
       {selected.size > 0 && (
         <BulkActionBar
@@ -191,17 +264,20 @@ export default function IssuesView({
       ) : (
         <>
       <div className="flex flex-wrap gap-3">
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Buscar por ID o texto (ej: JS-8172)"
-          className="min-w-[220px] flex-1 rounded-xl border border-slate-200 bg-white/80 px-4 py-2 text-sm outline-none focus:border-indigo-400"
-        />
+        <div className="relative min-w-[220px] flex-1">
+          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm">🔍</span>
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar por ID o texto (ej: JS-8172)"
+            className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm shadow-sm outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100"
+          />
+        </div>
         <select
-          value={status}
+          value={activeStatus}
           onChange={(e) => setStatus(e.target.value)}
-          className="rounded-xl border border-slate-200 bg-white/80 px-3 py-2 text-sm text-slate-700 outline-none focus:border-indigo-400"
+          className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 shadow-sm outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100"
         >
           <option value="">Todos los estados</option>
           {statuses.map((s) => (
@@ -219,9 +295,13 @@ export default function IssuesView({
         onAssigneeChange={setAssigneeAccountId}
       />
 
-      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white/80 shadow-sm">
+      <p className="px-1 text-xs text-slate-500">
+        Mostrando <strong className="text-slate-800">{filtered.length}</strong> de {issues.length} tareas
+      </p>
+
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-lg shadow-slate-200/50">
         <table className="w-full min-w-[1080px] text-left text-sm">
-          <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-400">
+          <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
             <tr>
               <th className="w-10 px-4 py-3">
                 <input
@@ -231,20 +311,35 @@ export default function IssuesView({
                   className="rounded border-slate-300"
                 />
               </th>
-              <th className="px-4 py-3">Issue</th>
-              <th className="px-4 py-3">Proyecto</th>
-              <th className="px-4 py-3">Asignado</th>
-              <th className="px-4 py-3">Tiempo</th>
-              <th className="px-4 py-3">Estimación</th>
-              <th className="px-4 py-3">Estado</th>
-              <th className="px-4 py-3">Vence</th>
-              <th className="px-4 py-3">Comentarios</th>
+              <SortableTh field="key" label="Issue" sort={sort} onSort={toggleSort} />
+              <SortableTh field="epic" label="Proyecto" sort={sort} onSort={toggleSort} />
+              <SortableTh field="assignee" label="Asignado" sort={sort} onSort={toggleSort} />
+              <SortableTh field="time" label="Tiempo" sort={sort} onSort={toggleSort} />
+              <SortableTh field="estimate" label="Estimación" sort={sort} onSort={toggleSort} />
+              <SortableTh field="status" label="Estado" sort={sort} onSort={toggleSort} />
+              <SortableTh field="dueDate" label="Vence" sort={sort} onSort={toggleSort} />
+              <SortableTh field="comments" label="Comentarios" sort={sort} onSort={toggleSort} />
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {filtered.map((issue) => (
-              <tr key={issue.key} className={`align-top ${selected.has(issue.key) ? 'bg-indigo-50/50' : ''}`}>
-                <td className="px-4 py-3">
+            {sorted.map((issue) => (
+              <tr
+                key={issue.key}
+                onClick={(e) => isRowClick(e) && setDetailKey(issue.key)}
+                className={`cursor-pointer align-top transition-colors ${
+                  detailKey === issue.key
+                    ? 'bg-indigo-100/70'
+                    : selected.has(issue.key)
+                      ? 'bg-indigo-50'
+                      : 'even:bg-slate-50/60 hover:bg-indigo-50/50'
+                }`}
+              >
+                <td className="relative px-4 py-3">
+                  {/* Franja de color según el estado, para ubicar las tareas de un vistazo. */}
+                  <span
+                    aria-hidden="true"
+                    className={`absolute inset-y-0 left-0 w-1 ${statusMeta(issue.status, issue.statusCategory).bar}`}
+                  />
                   <input
                     type="checkbox"
                     checked={selected.has(issue.key)}
@@ -252,13 +347,21 @@ export default function IssuesView({
                     className="rounded border-slate-300"
                   />
                 </td>
-                <td className="max-w-sm px-4 py-3">
-                  <p className="font-medium text-slate-800">{issue.key}</p>
+                <td className="w-2/5 min-w-80 px-4 py-3">
+                  <button
+                    type="button"
+                    onClick={() => setDetailKey(issue.key)}
+                    title="Ver detalle completo"
+                    className="mb-1 inline-block rounded-md bg-indigo-50 px-1.5 py-0.5 text-xs font-semibold text-indigo-700 hover:underline"
+                  >
+                    {issue.key}
+                  </button>
                   <SummaryEditor
                     issueKey={issue.key}
                     summary={issue.summary}
                     onChanged={(newSummary) => updateIssueSummary(issue.key, newSummary)}
                   />
+                  <DescriptionButton issueKey={issue.key} summary={issue.summary} />
                   <AlertChips codes={alertsByKey[issue.key]} />
                   <LinksList links={issue.links} />
                 </td>
@@ -297,11 +400,17 @@ export default function IssuesView({
                 </td>
                 <td className="px-4 py-3">
                   <StatusPicker
+                    key={issue.status}
                     issueKey={issue.key}
                     status={issue.status}
                     statusCategory={issue.statusCategory}
                     onChanged={(newStatus, newCategory) => updateIssueStatus(issue.key, newStatus, newCategory)}
                   />
+                  {isInProgress(issue.status) && (
+                    <div>
+                      <Stopwatch key={issue.status} issueKey={issue.key} />
+                    </div>
+                  )}
                 </td>
                 <td className="px-4 py-3">
                   <DueDateChanger
@@ -333,6 +442,21 @@ export default function IssuesView({
         </>
       )}
     </div>
+    {createModal}
+    {detailKey && (
+      <IssueDrawer
+        key={detailKey}
+        issueKey={detailKey}
+        summary={issues.find((i) => i.key === detailKey)?.summary}
+        refreshToken={JSON.stringify(issues.find((i) => i.key === detailKey))}
+        onClose={() => setDetailKey(null)}
+        onCommentCountChanged={(count) => updateIssueCommentCount(detailKey, count)}
+        onIssueChanged={(patch) =>
+          setIssues((prev) => prev.map((i) => (i.key === detailKey ? { ...i, ...patch } : i)))
+        }
+      />
+    )}
+    </>
   );
 }
 
@@ -357,5 +481,26 @@ function SourceToggle({ source, onChange }) {
         </button>
       ))}
     </div>
+  );
+}
+
+function SortableTh({ field, label, sort, onSort }) {
+  const active = sort.field === field;
+  return (
+    <th
+      className="px-4 py-3"
+      aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+    >
+      <button
+        type="button"
+        onClick={() => onSort(field)}
+        className={`inline-flex items-center gap-1 uppercase tracking-wide transition hover:text-slate-600 ${
+          active ? 'text-indigo-600' : ''
+        }`}
+      >
+        {label}
+        <span className="text-[10px]">{active ? (sort.dir === 'asc' ? '▲' : '▼') : '↕'}</span>
+      </button>
+    </th>
   );
 }

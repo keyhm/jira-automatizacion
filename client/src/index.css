@@ -2,10 +2,158 @@
 
 @theme {
   --font-sans: 'Segoe UI', system-ui, Roboto, sans-serif;
+
+  /* Colores que cambian en modo oscuro. Van separados por uso (fondo, borde,
+     texto) para no alterar, por ejemplo, el texto blanco sobre botones. */
+  --background-color-white: var(--color-white);
+  --border-color-white: var(--color-white);
+
+  --background-color-indigo-50: var(--color-indigo-50);
+  --background-color-indigo-100: var(--color-indigo-100);
+  --background-color-purple-50: var(--color-purple-50);
+  --background-color-red-50: var(--color-red-50);
+  --background-color-red-100: var(--color-red-100);
+  --background-color-amber-50: var(--color-amber-50);
+  --background-color-amber-100: var(--color-amber-100);
+  --background-color-emerald-50: var(--color-emerald-50);
+  --background-color-emerald-100: var(--color-emerald-100);
+  --background-color-blue-100: var(--color-blue-100);
+  --background-color-violet-100: var(--color-violet-100);
+  --background-color-orange-100: var(--color-orange-100);
+
+  --border-color-indigo-200: var(--color-indigo-200);
+  --border-color-indigo-300: var(--color-indigo-300);
+  --border-color-purple-200: var(--color-purple-200);
+  --border-color-red-200: var(--color-red-200);
+  --ring-color-indigo-100: var(--color-indigo-100);
+  --ring-color-indigo-200: var(--color-indigo-200);
+
+  --text-color-indigo-600: var(--color-indigo-600);
+  --text-color-indigo-700: var(--color-indigo-700);
+  --text-color-purple-700: var(--color-purple-700);
+  --text-color-red-600: var(--color-red-600);
+  --text-color-red-700: var(--color-red-700);
+  --text-color-amber-600: var(--color-amber-600);
+  --text-color-amber-700: var(--color-amber-700);
+  --text-color-emerald-600: var(--color-emerald-600);
+  --text-color-emerald-700: var(--color-emerald-700);
+  --text-color-blue-700: var(--color-blue-700);
+  --text-color-violet-600: var(--color-violet-600);
+  --text-color-violet-700: var(--color-violet-700);
+  --text-color-orange-600: var(--color-orange-600);
+  --text-color-orange-700: var(--color-orange-700);
 }
 
 body {
   margin: 0;
+}
+
+/* Panel de detalle acoplado a la derecha: la pantalla se angosta para hacerle
+   espacio. En pantallas pequeñas no cabe al lado y ocupa todo el ancho. */
+:root {
+  --side-panel-width: clamp(26rem, 34vw, 44rem);
+}
+
+.side-panel {
+  width: 100%;
+}
+
+@media (max-width: 1023px) {
+  .side-panel {
+    z-index: 30; /* aquí tapa la pantalla, así que va sobre el encabezado */
+  }
+}
+
+@media (min-width: 1024px) {
+  body.has-side-panel {
+    padding-right: var(--side-panel-width);
+  }
+
+  .side-panel {
+    width: var(--side-panel-width);
+  }
+}
+
+.app-bg {
+  background: linear-gradient(to bottom right, var(--color-indigo-50), var(--color-white), var(--color-purple-50));
+}
+
+/* ───────── Modo oscuro (clase "dark" en <html>) ───────── */
+
+:root.dark {
+  color-scheme: dark; /* listas desplegables, fechas, casillas y barras de scroll */
+  --surface: #151e31;
+
+  /* La escala de grises se invierte: los claros pasan a fondos y los oscuros a texto. */
+  --color-slate-50: #1b2539;
+  --color-slate-100: #242f47;
+  --color-slate-200: #2f3c56;
+  --color-slate-300: #475569;
+  --color-slate-400: #8795ad;
+  --color-slate-500: #a3b0c5;
+  --color-slate-600: #bec8d9;
+  --color-slate-700: #d6ddea;
+  --color-slate-800: #e8edf5;
+  --color-slate-900: #f8fafc;
+
+  --background-color-white: var(--surface);
+  --border-color-white: var(--color-slate-200);
+
+  --background-color-indigo-50: color-mix(in oklab, var(--color-indigo-500) 18%, var(--surface));
+  --background-color-indigo-100: color-mix(in oklab, var(--color-indigo-500) 30%, var(--surface));
+  --background-color-purple-50: color-mix(in oklab, var(--color-purple-500) 18%, var(--surface));
+  --background-color-red-50: color-mix(in oklab, var(--color-red-500) 14%, var(--surface));
+  --background-color-red-100: color-mix(in oklab, var(--color-red-500) 24%, var(--surface));
+  --background-color-amber-50: color-mix(in oklab, var(--color-amber-500) 14%, var(--surface));
+  --background-color-amber-100: color-mix(in oklab, var(--color-amber-500) 22%, var(--surface));
+  --background-color-emerald-50: color-mix(in oklab, var(--color-emerald-500) 14%, var(--surface));
+  --background-color-emerald-100: color-mix(in oklab, var(--color-emerald-500) 22%, var(--surface));
+  --background-color-blue-100: color-mix(in oklab, var(--color-blue-500) 26%, var(--surface));
+  --background-color-violet-100: color-mix(in oklab, var(--color-violet-500) 26%, var(--surface));
+  --background-color-orange-100: color-mix(in oklab, var(--color-orange-500) 24%, var(--surface));
+
+  --border-color-indigo-200: color-mix(in oklab, var(--color-indigo-500) 45%, var(--surface));
+  --border-color-indigo-300: color-mix(in oklab, var(--color-indigo-500) 60%, var(--surface));
+  --border-color-purple-200: color-mix(in oklab, var(--color-purple-500) 45%, var(--surface));
+  --border-color-red-200: color-mix(in oklab, var(--color-red-500) 45%, var(--surface));
+  --ring-color-indigo-100: color-mix(in oklab, var(--color-indigo-500) 35%, var(--surface));
+  --ring-color-indigo-200: color-mix(in oklab, var(--color-indigo-500) 45%, var(--surface));
+
+  --text-color-indigo-600: var(--color-indigo-300);
+  --text-color-indigo-700: var(--color-indigo-200);
+  --text-color-purple-700: var(--color-purple-300);
+  --text-color-red-600: var(--color-red-300);
+  --text-color-red-700: var(--color-red-300);
+  --text-color-amber-600: var(--color-amber-300);
+  --text-color-amber-700: var(--color-amber-300);
+  --text-color-emerald-600: var(--color-emerald-300);
+  --text-color-emerald-700: var(--color-emerald-300);
+  --text-color-blue-700: var(--color-blue-300);
+  --text-color-violet-600: var(--color-violet-300);
+  --text-color-violet-700: var(--color-violet-300);
+  --text-color-orange-600: var(--color-orange-300);
+  --text-color-orange-700: var(--color-orange-300);
+
+  background: #0b1120;
+  color: var(--color-slate-800);
+}
+
+.dark .app-bg {
+  background: #0b1120;
+}
+
+.dark [class*='shadow-slate'],
+.dark [class*='shadow-indigo'] {
+  --tw-shadow-color: rgb(0 0 0 / 0.35) !important;
+}
+
+/* Colores de texto elegidos en Jira: se aclaran para que se lean sobre fondo oscuro. */
+.rich-text-view .adf-color {
+  color: var(--adf-color);
+}
+
+.dark .rich-text-view .adf-color {
+  color: color-mix(in srgb, var(--adf-color) 50%, white);
 }
 
 /* Contenido del editor enriquecido y del texto ya publicado (Tailwind resetea
@@ -14,7 +162,7 @@ body {
 .rich-text-view {
   font-size: 0.875rem;
   line-height: 1.5;
-  color: #334155;
+  color: var(--color-slate-700);
 }
 
 .rich-text .ProseMirror:focus {
@@ -30,21 +178,21 @@ body {
 .rich-text-view h1 {
   font-size: 1.25rem;
   font-weight: 600;
-  color: #0f172a;
+  color: var(--color-slate-900);
 }
 
 .rich-text .ProseMirror h2,
 .rich-text-view h2 {
   font-size: 1.125rem;
   font-weight: 600;
-  color: #0f172a;
+  color: var(--color-slate-900);
 }
 
 .rich-text .ProseMirror h3,
 .rich-text-view h3 {
   font-size: 1rem;
   font-weight: 600;
-  color: #0f172a;
+  color: var(--color-slate-900);
 }
 
 .rich-text .ProseMirror ul,
@@ -66,7 +214,7 @@ body {
 
 .rich-text .ProseMirror code,
 .rich-text-view code {
-  background: #f1f5f9;
+  background: var(--color-slate-100);
   border-radius: 0.25rem;
   padding: 0.1rem 0.3rem;
   font-family: ui-monospace, Consolas, monospace;
@@ -75,7 +223,7 @@ body {
 
 .rich-text .ProseMirror pre,
 .rich-text-view pre {
-  background: #f1f5f9;
+  background: var(--color-slate-100);
   border-radius: 0.5rem;
   padding: 0.5rem 0.75rem;
   overflow-x: auto;
@@ -83,14 +231,14 @@ body {
 
 .rich-text .ProseMirror blockquote,
 .rich-text-view blockquote {
-  border-left: 3px solid #cbd5e1;
+  border-left: 3px solid var(--color-slate-300);
   padding-left: 0.75rem;
-  color: #64748b;
+  color: var(--color-slate-500);
 }
 
 .rich-text .ProseMirror a,
 .rich-text-view a {
-  color: #4f46e5;
+  color: var(--text-color-indigo-600);
   text-decoration: underline;
 }
 
@@ -101,9 +249,45 @@ body {
   margin: 0.25rem 0;
 }
 
+.rich-text-view .adf-mention,
+.rich-text-view .adf-status {
+  background: var(--background-color-indigo-100);
+  color: var(--text-color-indigo-700);
+  border-radius: 0.25rem;
+  padding: 0 0.25rem;
+  font-weight: 500;
+}
+
+.rich-text-view .adf-table {
+  overflow-x: auto;
+}
+
+.rich-text-view table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.rich-text-view th,
+.rich-text-view td {
+  border: 1px solid var(--color-slate-300);
+  padding: 0.375rem 0.5rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.rich-text-view th {
+  background: var(--color-slate-200);
+}
+
+.rich-text-view .adf-panel {
+  background: var(--background-color-indigo-50);
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+}
+
 .rich-text .ProseMirror p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
-  color: #94a3b8;
+  color: var(--color-slate-400);
   float: left;
   height: 0;
   pointer-events: none;

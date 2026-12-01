@@ -24,6 +24,10 @@ const { listBacklogIssues, moveIssuesToBacklog } = require('../src/backlog');
 const { uploadAttachment, getAttachmentContent } = require('../src/attachments');
 const { listTeamMeetings, saveTeamMeetings } = require('../src/meetings');
 const { updateOriginalEstimate } = require('../src/estimate');
+const { getIssueDescription } = require('../src/description');
+const { getIssueDetail } = require('../src/issueDetail');
+const { getIssueTimer, logTimerTime } = require('../src/timer');
+const { updateIssuePriority, updateIssueLabels } = require('../src/issueFields');
 
 const app = express();
 const PORT = process.env.SERVER_PORT || 4000;
@@ -260,6 +264,65 @@ app.post('/api/sprints/:sprintId/issues', async (req, res) => {
   try {
     await moveIssuesToSprint(req.params.sprintId, issueKeys);
     res.status(204).end();
+  } catch (error) {
+    res.status(error.response?.status || 500).json({ error: error.message });
+  }
+});
+
+app.get('/api/issues/:key/detail', async (req, res) => {
+  try {
+    res.json(await getIssueDetail(req.params.key));
+  } catch (error) {
+    res.status(error.response?.status || 500).json({ error: error.message });
+  }
+});
+
+app.get('/api/issues/:key/timer', async (req, res) => {
+  try {
+    res.json(await getIssueTimer(req.params.key));
+  } catch (error) {
+    res.status(error.response?.status || 500).json({ error: error.message });
+  }
+});
+
+app.post('/api/issues/:key/timer/log', async (req, res) => {
+  try {
+    res.status(201).json(await logTimerTime(req.params.key, req.body.seconds));
+  } catch (error) {
+    res.status(error.response?.status || 500).json({ error: error.message });
+  }
+});
+
+app.put('/api/issues/:key/priority', async (req, res) => {
+  const { priorityId } = req.body;
+  if (!priorityId) {
+    return res.status(400).json({ error: 'priorityId es obligatorio.' });
+  }
+  try {
+    await updateIssuePriority(req.params.key, priorityId);
+    res.status(204).end();
+  } catch (error) {
+    res.status(error.response?.status || 500).json({ error: error.message });
+  }
+});
+
+app.put('/api/issues/:key/labels', async (req, res) => {
+  const { labels } = req.body;
+  // Jira no admite espacios dentro de una etiqueta.
+  if (!Array.isArray(labels) || labels.some((l) => typeof l !== 'string' || !l || /\s/.test(l))) {
+    return res.status(400).json({ error: 'labels debe ser una lista de etiquetas sin espacios.' });
+  }
+  try {
+    await updateIssueLabels(req.params.key, labels);
+    res.status(204).end();
+  } catch (error) {
+    res.status(error.response?.status || 500).json({ error: error.message });
+  }
+});
+
+app.get('/api/issues/:key/description', async (req, res) => {
+  try {
+    res.json(await getIssueDescription(req.params.key));
   } catch (error) {
     res.status(error.response?.status || 500).json({ error: error.message });
   }

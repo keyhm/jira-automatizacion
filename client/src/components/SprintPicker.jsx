@@ -21,7 +21,7 @@ export default function SprintPicker({ sprints, loading, value, onChange }) {
   })).filter((g) => g.items.length > 0);
 
   if (loading) {
-    return <p className="text-sm text-slate-400">Cargando sprints…</p>;
+    return <p className="text-sm text-indigo-100">Cargando sprints…</p>;
   }
 
   return (
@@ -38,7 +38,7 @@ export default function SprintPicker({ sprints, loading, value, onChange }) {
       {open && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute left-1/2 z-20 mt-2 w-72 -translate-x-1/2 overflow-hidden rounded-xl border border-slate-200 bg-white text-left shadow-xl">
+          <div className="absolute right-0 z-20 mt-2 w-72 overflow-hidden rounded-xl border border-slate-200 bg-white text-left shadow-xl">
             <input
               autoFocus
               value={query}

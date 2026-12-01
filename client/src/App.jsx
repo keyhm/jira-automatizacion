@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import CreateTaskView from './components/CreateTaskView';
 import ReportView from './components/ReportView';
 import IssuesView from './components/IssuesView';
 import MeetingsView from './components/MeetingsView';
@@ -9,7 +8,6 @@ import SprintPicker from './components/SprintPicker';
 import useLocalStorageState from './hooks/useLocalStorageState';
 
 const TABS = [
-  { id: 'create', label: 'Crear tarea', emoji: '✨' },
   { id: 'board', label: 'Tablero', emoji: '🗂️' },
   { id: 'qa', label: 'Panel QA', emoji: '🧭' },
   { id: 'filters', label: 'Filtros JS', emoji: '🔎' },
@@ -17,15 +15,15 @@ const TABS = [
   { id: 'meetings', label: 'Reuniones', emoji: '📅' },
 ];
 
-const BOARD_WIDTHS = {
-  normal: 'max-w-3xl',
-  ancho: 'max-w-6xl',
-  completo: 'max-w-full',
-};
-
 export default function App() {
-  const [tab, setTab] = useLocalStorageState('jira-qa:tab', 'create');
-  const [boardWidth, setBoardWidth] = useLocalStorageState('jira-qa:boardWidth', 'ancho');
+  const [savedTab, setTab] = useLocalStorageState('jira-qa:tab', 'board');
+  // Una pestaña guardada que ya no existe (como la antigua "Crear tarea") abre el Tablero.
+  const tab = TABS.some((t) => t.id === savedTab) ? savedTab : 'board';
+  const [theme, setTheme] = useLocalStorageState('jira-qa:theme', 'light');
+  const isDark = theme === 'dark';
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', isDark);
+  }, [isDark]);
 
   const [health, setHealth] = useState(null);
 
@@ -95,40 +93,56 @@ export default function App() {
     me,
     qaProjects,
     setQaProjects,
-    boardWidth,
-    setBoardWidth,
   };
 
-  const WIDE_TABS = ['board', 'qa', 'filters'];
-  const containerWidth = WIDE_TABS.includes(tab) ? BOARD_WIDTHS[boardWidth] || BOARD_WIDTHS.ancho : 'max-w-3xl';
-
   return (
-    <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-purple-50 font-sans text-slate-800">
-      <div className={`mx-auto px-4 py-10 transition-all ${containerWidth}`}>
-        <header className="mb-8 flex flex-col items-center gap-3 text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 text-2xl text-white shadow-lg shadow-indigo-200">
-            ✨
-          </div>
-          <h1 className="text-3xl font-semibold tracking-tight text-slate-900">Jira Automation QA</h1>
-          <p className="text-slate-500">Crea, gestiona y reporta cualquier sprint sin salir de esta pantalla.</p>
+    <div className="app-bg min-h-screen font-sans text-slate-800">
+      <div className="w-full px-4 py-5">
+        {/* z-10 mantiene el selector de sprint por encima del contenido. No usar
+            backdrop-blur aquí: encierra los elementos "fixed" dentro del encabezado. */}
+        <header className="relative z-10 mb-5 rounded-3xl border border-white bg-white shadow-lg shadow-indigo-100/60 ring-1 ring-slate-200/70">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-3xl bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-600 px-5 py-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#fff]/15 text-xl ring-1 ring-white/30">
+                ✨
+              </div>
+              <div>
+                <h1 className="text-xl font-semibold tracking-tight text-white">Jira Automation QA</h1>
+                <p className="text-sm text-indigo-100">Crea, gestiona y reporta cualquier sprint sin salir de esta pantalla.</p>
+              </div>
+            </div>
 
-          <SprintPicker
-            sprints={sprints}
-            loading={sprintsLoading}
-            value={selectedSprintId ?? ''}
-            onChange={setSelectedSprintId}
-          />
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setTheme(isDark ? 'light' : 'dark')}
+                className="rounded-full bg-[#fff]/15 px-4 py-1.5 text-sm font-medium text-white ring-1 ring-white/30 transition hover:bg-[#fff]/25"
+              >
+                {isDark ? '☀️ Modo claro' : '🌙 Modo oscuro'}
+              </button>
+              <SprintPicker
+                sprints={sprints}
+                loading={sprintsLoading}
+                value={selectedSprintId ?? ''}
+                onChange={setSelectedSprintId}
+              />
+            </div>
+          </div>
+
           {sprintsError && (
-            <p className="text-sm text-red-600">No se pudieron cargar los sprints: {sprintsError}</p>
+            <p className="bg-red-50 px-5 py-2 text-sm text-red-600">No se pudieron cargar los sprints: {sprintsError}</p>
           )}
 
-          <nav className="mt-2 inline-flex flex-wrap justify-center rounded-full bg-white/70 p-1 shadow-sm ring-1 ring-slate-200">
+          <nav className="flex flex-wrap gap-1 px-3 py-2">
             {TABS.map((t) => (
               <button
                 key={t.id}
                 onClick={() => setTab(t.id)}
-                className={`flex items-center gap-2 rounded-full px-5 py-2 text-sm font-medium transition ${
-                  tab === t.id ? 'bg-indigo-600 text-white shadow' : 'text-slate-500 hover:text-slate-700'
+                aria-current={tab === t.id ? 'page' : undefined}
+                className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium transition ${
+                  tab === t.id
+                    ? 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200'
+                    : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'
                 }`}
               >
                 <span>{t.emoji}</span>
@@ -138,7 +152,6 @@ export default function App() {
           </nav>
         </header>
 
-        {tab === 'create' && <CreateTaskView {...shared} />}
         {tab === 'board' && <IssuesView {...shared} />}
         {tab === 'qa' && <QAPanelView {...shared} />}
         {tab === 'filters' && <FiltersView {...shared} />}

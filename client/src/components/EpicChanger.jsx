@@ -50,9 +50,11 @@ export default function EpicChanger({ issueKey, epic, epics, onChanged }) {
         ref={triggerRef}
         type="button"
         onClick={openPicker}
-        className="whitespace-nowrap rounded-lg px-2 py-1 text-left text-slate-600 transition hover:bg-slate-100"
+        title={epic?.summary}
+        className="max-w-56 rounded-lg px-2 py-1 text-left text-slate-600 transition hover:bg-slate-100"
       >
-        {epic?.summary || '— sin proyecto'}
+        {/* Los nombres largos se recortan a dos líneas; completos al pasar el cursor. */}
+        <span className="line-clamp-2">{epic?.summary || '— sin proyecto'}</span>
       </button>
 
       {open && (
