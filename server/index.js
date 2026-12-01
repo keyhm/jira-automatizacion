@@ -24,7 +24,7 @@ const { listBacklogIssues, moveIssuesToBacklog } = require('../src/backlog');
 const { uploadAttachment, getAttachmentContent } = require('../src/attachments');
 const { listTeamMeetings, saveTeamMeetings } = require('../src/meetings');
 const { updateOriginalEstimate } = require('../src/estimate');
-const { getIssueDescription } = require('../src/description');
+const { getIssueDescription, updateDescription } = require('../src/description');
 const { getIssueDetail } = require('../src/issueDetail');
 const { getIssueTimer, logTimerTime } = require('../src/timer');
 const { updateIssuePriority, updateIssueLabels } = require('../src/issueFields');
@@ -323,6 +323,17 @@ app.put('/api/issues/:key/labels', async (req, res) => {
 app.get('/api/issues/:key/description', async (req, res) => {
   try {
     res.json(await getIssueDescription(req.params.key));
+  } catch (error) {
+    res.status(error.response?.status || 500).json({ error: error.message });
+  }
+});
+
+app.put('/api/issues/:key/description', async (req, res) => {
+  const { adf, mode } = req.body;
+  if (!adf) return res.status(400).json({ error: 'La descripción es obligatoria.' });
+  try {
+    await updateDescription(req.params.key, adf, mode === 'append' ? 'append' : 'replace');
+    res.status(204).end();
   } catch (error) {
     res.status(error.response?.status || 500).json({ error: error.message });
   }

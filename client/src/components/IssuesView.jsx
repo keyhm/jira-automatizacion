@@ -158,6 +158,10 @@ export default function IssuesView({
     setIssues((prev) => prev.map((i) => (i.key === key ? { ...i, commentCount: count } : i)));
   }
 
+  function updateIssueHasDescription(key, has) {
+    setIssues((prev) => prev.map((i) => (i.key === key ? { ...i, hasDescription: has } : i)));
+  }
+
   function updateIssueDueDate(key, newDueDate) {
     setIssues((prev) => prev.map((i) => (i.key === key ? { ...i, dueDate: newDueDate } : i)));
   }
@@ -361,7 +365,12 @@ export default function IssuesView({
                     summary={issue.summary}
                     onChanged={(newSummary) => updateIssueSummary(issue.key, newSummary)}
                   />
-                  <DescriptionButton issueKey={issue.key} summary={issue.summary} />
+                  <DescriptionButton
+                    issueKey={issue.key}
+                    summary={issue.summary}
+                    hasDescription={issue.hasDescription}
+                    onChanged={(has) => updateIssueHasDescription(issue.key, has)}
+                  />
                   <AlertChips codes={alertsByKey[issue.key]} />
                   <LinksList links={issue.links} />
                 </td>

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import useComments from '../hooks/useComments';
 import { CommentList, CommentComposer } from './CommentsThread';
 import RichTextView from './RichTextView';
+import RichTextEditor from './RichTextEditor';
+import { tiptapToAdf, isEmptyDoc } from '../lib/adf';
 import TimerLogger from './TimerLogger';
 import StatusPicker from './StatusPicker';
 import PriorityEditor from './PriorityEditor';
@@ -45,6 +47,43 @@ export default function IssueDrawer({
   const [version, setVersion] = useState(0);
   const [detailsOpen, setDetailsOpen] = useLocalStorageState('jira-qa:detail:open', true);
   const thread = useComments(issueKey, onCommentCountChanged);
+
+  const [descMode, setDescMode] = useState(null); // null | 'append' | 'replace'
+  const [descDraft, setDescDraft] = useState(null);
+  const [descEditorKey, setDescEditorKey] = useState(0);
+  const [descSaving, setDescSaving] = useState(false);
+  const [descError, setDescError] = useState(null);
+
+  function startDescEdit(mode) {
+    setDescMode(mode);
+    setDescDraft(null);
+    setDescEditorKey((k) => k + 1);
+    setDescError(null);
+  }
+
+  async function saveDescription() {
+    if (!descDraft || isEmptyDoc(descDraft)) return;
+    setDescSaving(true);
+    setDescError(null);
+    try {
+      const res = await fetch(`/api/issues/${issueKey}/description`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ adf: tiptapToAdf(descDraft), mode: descMode }),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || 'Error desconocido');
+      }
+      setDescMode(null);
+      onIssueChanged({ hasDescription: true });
+      setVersion((v) => v + 1); // vuelve a pedir el detalle, trae la descripción ya actualizada
+    } catch (err) {
+      setDescError(err.message);
+    } finally {
+      setDescSaving(false);
+    }
+  }
 
   /** Refleja un cambio en el panel y, si la tabla lo muestra (`rowPatch`), en la fila. */
   function applyChange(detailPatch, rowPatch) {
@@ -187,11 +226,64 @@ export default function IssueDrawer({
               </Section>
 
               <Section title="Descripción">
-                {detail.description?.content?.length ? (
-                  <RichTextView adf={detail.description} className="break-words" />
-                ) : (
-                  <p className="text-sm text-slate-400">Esta tarea no tiene descripción.</p>
-                )}
+                <div className="space-y-3">
+                  {detail.description?.content?.length ? (
+                    <RichTextView adf={detail.description} className="break-words" />
+                  ) : (
+                    <p className="text-sm text-slate-400">Esta tarea no tiene descripción.</p>
+                  )}
+
+                  {descMode ? (
+                    <div className="space-y-2 rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3">
+                      <p className="text-xs font-medium text-indigo-700">
+                        {descMode === 'append' ? 'Se agregará al final de lo que ya hay:' : 'Esto reemplazará toda la descripción:'}
+                      </p>
+                      <RichTextEditor
+                        key={descEditorKey}
+                        value={descDraft}
+                        onChange={setDescDraft}
+                        minHeight={100}
+                        maxHeight={280}
+                        placeholder="Escribe aquí…"
+                      />
+                      {descError && <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600">{descError}</p>}
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setDescMode(null)}
+                          className="flex-1 rounded-xl border border-slate-200 bg-white py-2 text-sm text-slate-600 hover:bg-slate-50"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={saveDescription}
+                          disabled={descSaving || !descDraft || isEmptyDoc(descDraft)}
+                          className="flex-1 rounded-xl bg-indigo-600 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+                        >
+                          {descSaving ? 'Guardando…' : 'Guardar'}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => startDescEdit('append')}
+                        className="rounded-xl border-2 border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-700 hover:border-indigo-300"
+                      >
+                        + Agregar texto al final
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => startDescEdit('replace')}
+                        className="rounded-xl border-2 border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:border-slate-300"
+                      >
+                        ✏️ Reemplazar todo
+                      </button>
+                    </div>
+                  )}
+                </div>
               </Section>
 
               {detail.attachments.length > 0 && (

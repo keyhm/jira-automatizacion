@@ -37,6 +37,7 @@ function normalizeIssue(issue) {
     remainingSeconds: issue.fields.timeestimate || 0,
     updated: issue.fields.updated || null,
     commentCount: issue.fields.comment?.total ?? 0,
+    hasDescription: Boolean(issue.fields.description?.content?.length),
     subtask: Boolean(issue.fields.issuetype.subtask),
     // Enlaces "Blocks": blocks = esta tarea bloquea a otra; blockedBy = la bloquea otra.
     links: (issue.fields.issuelinks || [])
@@ -72,7 +73,7 @@ async function getSprintIssues(client, boardId, sprintId) {
           jql: `sprint = ${sprintId}`,
           startAt,
           maxResults,
-          fields: 'summary,status,issuetype,timespent,timeoriginalestimate,timeestimate,updated,parent,assignee,comment,duedate,issuelinks',
+          fields: 'summary,status,issuetype,timespent,timeoriginalestimate,timeestimate,updated,parent,assignee,comment,duedate,issuelinks,description',
         },
       }));
     } catch (error) {

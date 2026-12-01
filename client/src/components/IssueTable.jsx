@@ -98,7 +98,12 @@ export default function IssueTable({ issues, alertsByKey = {}, onPatch, showAssi
                     {issue.key} ↗
                   </a>
                   <p className="text-slate-700">{issue.summary}</p>
-                  <DescriptionButton issueKey={issue.key} summary={issue.summary} />
+                  <DescriptionButton
+                    issueKey={issue.key}
+                    summary={issue.summary}
+                    hasDescription={issue.hasDescription}
+                    onChanged={(has) => onPatch(issue.key, { hasDescription: has })}
+                  />
                   <AlertChips codes={alertsByKey[issue.key]} />
                   <LinksList links={issue.links} />
                 </td>

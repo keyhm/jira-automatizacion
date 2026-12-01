@@ -2,10 +2,16 @@ const { getClient } = require('./jiraClient');
 
 function throwApiError(error, action) {
   if (error.response && [401, 403].includes(error.response.status)) {
-    throw new Error(`${action} falló (${error.response.status}). Revisa el scope read:jira-work.`);
+    throw new Error(
+      `${action} falló (${error.response.status}). Revisa el scope read:jira-work (o write:jira-work si es una edición).`
+    );
   }
   const details = error.response?.data ? ` ${JSON.stringify(error.response.data)}` : '';
   throw new Error(`${action} falló.${details}`);
+}
+
+function isEmptyAdf(adf) {
+  return !adf || !Array.isArray(adf.content) || adf.content.length === 0;
 }
 
 /**
@@ -38,4 +44,31 @@ async function getIssueDescription(issueKey) {
   }
 }
 
-module.exports = { getIssueDescription, linkMediaToAttachments };
+/**
+ * mode "replace": reemplaza toda la descripción.
+ * mode "append": agrega al final sin tocar lo que ya hay (se usa cuando la
+ * descripción tiene imágenes, tablas, menciones u otros elementos que el editor
+ * de la app no sabe reescribir sin perderlos).
+ */
+async function updateDescription(issueKey, adf, mode = 'replace') {
+  if (isEmptyAdf(adf)) throw new Error('La descripción no puede quedar vacía.');
+
+  let finalDoc = adf;
+  if (mode === 'append') {
+    const { description: current } = await getIssueDescription(issueKey);
+    if (!isEmptyAdf(current)) {
+      finalDoc = { type: 'doc', version: 1, content: [...current.content, ...adf.content] };
+    }
+  }
+
+  const client = await getClient();
+  try {
+    await client.put(`/rest/api/3/issue/${encodeURIComponent(issueKey)}`, {
+      fields: { description: finalDoc },
+    });
+  } catch (error) {
+    throwApiError(error, `El cambio de descripción de ${issueKey}`);
+  }
+}
+
+module.exports = { getIssueDescription, linkMediaToAttachments, updateDescription };
